@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AR Drawing Camera</title>
+<style>
+:root{color-scheme:dark;--bg:#101014;--panel:#1c1c24;--accent:#b500f7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#fff;font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif}
+header{padding:14px 16px;text-align:center;font-weight:800;font-size:20px}
+main{max-width:760px;margin:auto;padding:0 12px 22px}
+.stage{position:relative;width:100%;height:min(65vh,620px);min-height:280px;background:#050507;border:1px solid #393944;border-radius:16px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+video{width:100%;height:100%;object-fit:contain;background:#050507}
+#overlay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:65%;height:auto;max-height:90%;object-fit:contain;opacity:.45;pointer-events:none;display:none}
+.placeholder{position:absolute;text-align:center;color:#aaa;padding:20px;pointer-events:none}
+.controls{margin-top:12px;background:var(--panel);border:1px solid #333340;border-radius:16px;padding:14px;display:grid;gap:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,.file-label{border:0;border-radius:10px;padding:11px 14px;background:#333340;color:#fff;font:inherit;font-weight:650;cursor:pointer}
+.primary{background:var(--accent);color:white}
+input[type=file]{display:none}
+label{font-size:14px;color:#ddd}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.field{display:grid;gap:5px}
+small{color:#aaa;line-height:1.5}
+.status{font-size:13px;color:#cda8df;min-height:20px}
+@media(min-width:600px){.controls{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>✏️ AR Drawing Camera</header>
+<main>
+  <div class="stage" id="stage">
+    <video id="camera" autoplay playsinline muted></video>
+    <img id="overlay" alt="ภาพต้นแบบ">
+    <div class="placeholder" id="placeholder">กด “เปิดกล้อง” แล้ววางกระดาษใต้กล้อง</div>
+  </div>
+  <section class="controls">
+    <div class="row wide">
+      <button class="primary" id="start">เปิดกล้อง</button>
+      <button id="switch">สลับกล้อง</button>
+      <label class="file-label" for="imageFile">เลือกรูปต้นแบบ</label>
+      <input id="imageFile" type="file" accept="image/*">
+    </div>
+    <div class="field wide">
+      <label for="opacity">ความจางของภาพต้นแบบ: <b id="opacityValue">45%</b></label>
+      <input id="opacity" type="range" min="5" max="100" value="45">
+    </div>
+    <div class="field">
+      <label for="size">ขนาดภาพ: <b id="sizeValue">65%</b></label>
+      <input id="size" type="range" min="10" max="100" value="65">
+    </div>
+    <div class="field">
+      <label for="vertical">ตำแหน่งขึ้น–ลง</label>
+      <input id="vertical" type="range" min="0" max="100" value="50">
+    </div>
+    <div class="field">
+      <label for="horizontal">ตำแหน่งซ้าย–ขวา</label>
+      <input id="horizontal" type="range" min="0" max="100" value="50">
+    </div>
+    <div class="row wide">
+      <button id="toggle">ซ่อนภาพต้นแบบ</button>
+      <button id="reset">รีเซ็ตตำแหน่ง</button>
+    </div>
+    <div class="status wide" id="status">พร้อมใช้งาน — อนุญาตการใช้กล้องเมื่อเบราว์เซอร์ถาม</div>
+    <small class="wide">เคล็ดลับ: วางโทรศัพท์ให้กล้องหันลงไปยังกระดาษ แล้วปรับขนาดและตำแหน่งภาพให้ตรงกับกระดาษก่อนเริ่มวาด เว็บไซต์นี้แสดงภาพซ้อนบนหน้าจอ ไม่ได้ฉายภาพลงบนกระดาษ</small>
+  </section>
+</main>
+<script>
+const video=document.getElementById('camera');
+const overlay=document.getElementById('overlay');
+const placeholder=document.getElementById('placeholder');
+const statusText=document.getElementById('status');
+let stream=null, facing='environment', visible=true;
+async function startCamera(){
+  if(!navigator.mediaDevices?.getUserMedia){
+    statusText.textContent='เบราว์เซอร์นี้ไม่รองรับกล้อง หรือเว็บไซต์ไม่ได้เปิดผ่าน HTTPS';
+    return;
+  }
+  try{
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:false});
+    video.srcObject=stream;
+    await video.play();
+    placeholder.style.display='none';
+    statusText.textContent='เปิดกล้องแล้ว';
+  }catch(e){
+    statusText.textContent='เปิดกล้องไม่ได้: ตรวจสอบสิทธิ์กล้อง และลองเปิดผ่าน HTTPS';
+  }
+}
+document.getElementById('start').addEventListener('click',startCamera);
+document.getElementById('switch').addEventListener('click',()=>{facing=facing==='environment'?'user':'environment';startCamera()});
+document.getElementById('imageFile').addEventListener('change',e=>{
+  const file=e.target.files?.[0]; if(!file)return;
+  overlay.src=URL.createObjectURL(file);
+  overlay.style.display=visible?'block':'none';
+  statusText.textContent='โหลดภาพต้นแบบแล้ว';
+});
+function update(){
+  const opacity=document.getElementById('opacity').value;
+  const size=document.getElementById('size').value;
+  const x=document.getElementById('horizontal').value;
+  const y=document.getElementById('vertical').value;
+  overlay.style.opacity=opacity/100;
+  overlay.style.width=size+'%';
+  overlay.style.left=x+'%';
+  overlay.style.top=y+'%';
+  overlay.style.transform='translate(-50%,-50%)';
+  document.getElementById('opacityValue').textContent=opacity+'%';
+  document.getElementById('sizeValue').textContent=size+'%';
+}
+['opacity','size','horizontal','vertical'].forEach(id=>document.getElementById(id).addEventListener('input',update));
+document.getElementById('toggle').addEventListener('click',()=>{
+  visible=!visible;
+  overlay.style.display=visible&&overlay.src?'block':'none';
+  document.getElementById('toggle').textContent=visible?'ซ่อนภาพต้นแบบ':'แสดงภาพต้นแบบ';
+});
+document.getElementById('reset').addEventListener('click',()=>{
+  document.getElementById('size').value=65;
+  document.getElementById('horizontal').value=50;
+  document.getElementById('vertical').value=50;
+  document.getElementById('opacity').value=45;
+  update();
+});
+update();
+</script>
+</body>
+</html>
